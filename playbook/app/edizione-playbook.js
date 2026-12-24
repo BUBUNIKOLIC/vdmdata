@@ -748,6 +748,17 @@
   casellaArchivio();
   /* il motore riscrive i suoi pulsanti anche fuori da renderPlaybookSection
      (all'avvio, al cambio lingua): si ripassa dopo ogni suo ridisegno */
+  /* 24/12/2026, Vince: «togli il 3d la scritta dall'applicazione VDM
+     PLAYBOOK». All'apertura restava scritto «Playbook animato 3D» e
+     «Anima in 3D»: la passata qui sotto gira prima che il motore abbia
+     disegnato i suoi pulsanti, e l'osservatore piu' in basso non vede
+     la loro nascita (la sezione non c'e' ancora quando si installa).
+     Provato a video: toccando un pulsante si correggeva da solo, da
+     fermo no. Quindi si ripassa qualche volta dopo l'avvio. */
+  [120, 400, 900, 2000, 4000].forEach(function(ms){
+    setTimeout(function(){ try { scritteSenza3D(); } catch (e) {} }, ms);
+  });
+
   const sezPb = document.getElementById('playbookSection');
   if (sezPb){
     let inCorso = false;
@@ -1333,8 +1344,14 @@
   function soloDallAlto(){
     const v = document.getElementById('vlVista');
     if (!v) return;
-    if (SENZA_LIMITI){ etichettaVideo(); return; }   // tablet: il 3D resta
-    // niente 3D, nemmeno col lucchetto (deciso 21/09): resta "dall'alto"
+    /* 24/12/2026, Vince: «togli anche quelli». Fino a oggi sul tablet e
+       dal browser le voci «3D» e «3D forte» restavano (SENZA_LIMITI), e
+       sul computer sparivano: la stessa app diceva due cose diverse, e
+       quel «3D» faceva pensare al 3D vero, quello con le giocatrici e il
+       canestro, che sta in VDM Basketball Coach. Adesso il Playbook e'
+       dall'alto dappertutto. Il video senza conto sul tablet resta: la
+       riga qui sotto riguarda solo la vista. */
+    // niente 3D, nemmeno col lucchetto (21/09) e nemmeno sul tablet (24/12)
     [].slice.call(v.options).forEach(function(o){ if (o.value !== '0') o.remove(); });
     etichettaVideo();
     if (v.value !== '0'){
