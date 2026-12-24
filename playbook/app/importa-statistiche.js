@@ -349,15 +349,24 @@
              va con le altre, nella riga dei numeri. */
           '<div class="pp-sub">' +
             '<span class="pp-role">' + esc(g.roleLabel ? g.roleLabel(p && p.role) : (p && p.role) || '') + '</span>' +
-            '<span class="pp-bio">' + esc(vuoto(a.minuti)) + '</span>' +
-            '<span class="pp-bio">' + esc(a.partite ? a.partite + ' g' : '—') + '</span>' +
+            /* Anche minuti e partite spariscono se non ci sono: accanto al
+               ruolo restava un «— · —» che sembrava un dato mancante. */
+            (String(a.minuti || '').trim() ? '<span class="pp-bio">' + esc(a.minuti) + '</span>' : '') +
+            (a.partite ? '<span class="pp-bio">' + esc(a.partite + ' g') + '</span>' : '') +
           '</div>' +
         '</div>' +
       '</div>' +
-      '<div class="pp-stats-row">' +
-        st('PPP', a.puntiPerPossesso) + st('+/-', segno(a.plusMinus)) + st('RO', a.rimbalziOff) +
-        st('RD', a.rimbalziDif) + st('REC', a.recuperi) + st('PP', a.pallePerse) +
-      '</div>' +
+      /* LA RIGA DEI NUMERI SPARISCE SE NON C'E' NESSUN NUMERO (07/10/2026).
+         Quando l'IA porta i play type ma non le avanzate, la fascia usciva
+         stampata con le sei etichette e sopra il vuoto, e sul foglio sembrava
+         un errore del programma. Se sono tutte vuote non si disegna. */
+      (([a.puntiPerPossesso, a.plusMinus, a.rimbalziOff, a.rimbalziDif, a.recuperi, a.pallePerse]
+        .some(function (v) { return String(v == null ? '' : v).trim() !== ''; }))
+        ? '<div class="pp-stats-row">' +
+            st('PPP', a.puntiPerPossesso) + st('+/-', segno(a.plusMinus)) + st('RO', a.rimbalziOff) +
+            st('RD', a.rimbalziDif) + st('REC', a.recuperi) + st('PP', a.pallePerse) +
+          '</div>'
+        : '') +
       '<div class="pp-traits-grid">' +
         [0, 1, 2, 3].map(function (i) {
           const testo = tipi[i] || '';
@@ -415,15 +424,161 @@
      Stesse caselle del foglio che c'e' gia'.
      ------------------------------------------------------------- */
 
-  function casella(titolo, righe, classe, sotto) {
+  /* ============ LA PAGINA DELLE AVANZATE SI SCRIVE A MANO ============
+     06/10/2026. Vince: «e' quella che deve esserlo per gestire al meglio le
+     informazioni che ogni allenatore vuole trasferire o meno», e poi la
+     precisazione che conta: «lo scouting report lo passi alla squadra».
+     E' per questo che deve essere scrivibile. Il foglio finisce in mano
+     alle giocatrici: l'allenatore decide cosa ci va sopra e cosa no, e una
+     riga che non puoi togliere la consegni per forza.
+     Si scrive nel modello senza ridisegnare, come nelle altre due pagine:
+     ridisegnando, il cursore salterebbe via a ogni tasto. */
+  function avStato() {
+    const g = globale;
+    const team = g.activeTeam ? g.activeTeam() : null;
+    if (!team) return null;
+    const opp = g.activeOpponent ? g.activeOpponent(team) : null;
+    if (!opp || !opp.statAvanzate) return null;
+    return opp.statAvanzate;
+  }
+  function avScrivi(percorso, valore) {
+    const s = avStato();
+    if (!s) return;
+    const parti = String(percorso).replace(/\[(\d+)\]/g, '.$1').split('.');
+    let dove = s;
+    for (let i = 0; i < parti.length - 1; i++) {
+      if (dove[parti[i]] == null) dove[parti[i]] = /^\d+$/.test(parti[i + 1]) ? [] : {};
+      dove = dove[parti[i]];
+    }
+    dove[parti[parti.length - 1]] = valore;
+    if (globale.scheduleAutosave) globale.scheduleAutosave();
+  }
+  globale.avScritto = function (el) {
+    if (!el || !el.dataset || !el.dataset.av) return;
+    avScrivi(el.dataset.av, (el.innerText || '').replace(/\n/g, ' ').trim());
+  };
+  globale.avTasto = function (ev, el) { if (ev.key === 'Enter') { ev.preventDefault(); el.blur(); } };
+  /* Togliere una riga (un play type, un quintetto): sparisce dal foglio e
+     dal modello. Si chiede conferma perche' non si torna indietro. */
+  globale.avViaRiga = function (percorso, i) {
+    const s = avStato();
+    if (!s) return;
+    const parti = String(percorso).split('.');
+    let dove = s;
+    for (let k = 0; k < parti.length; k++) { if (!dove) return; dove = dove[parti[k]]; }
+    if (!Array.isArray(dove)) return;
+    if (!confirm(P('av_togliRiga') || 'Tolgo questa riga dal foglio?')) return;
+    dove.splice(i, 1);
+    if (globale.renderScoutingReport && globale.activeTeam) globale.renderScoutingReport(globale.activeTeam());
+  };
+  globale.avViaBox = function (chiave) {
+    const s = avStato();
+    if (!s) return;
+    if (!Array.isArray(s.boxNascosti)) s.boxNascosti = [];
+    if (s.boxNascosti.indexOf(chiave) < 0) s.boxNascosti.push(chiave);
+    if (globale.renderScoutingReport && globale.activeTeam) globale.renderScoutingReport(globale.activeTeam());
+  };
+  globale.avRimettiBox = function () {
+    const s = avStato();
+    if (!s) return;
+    s.boxNascosti = [];
+    if (globale.renderScoutingReport && globale.activeTeam) globale.renderScoutingReport(globale.activeTeam());
+  };
+  /* CASELLE AGGIUNTE A MANO (06/10/2026, chiesto da Vince: «il + deve stare
+     anche nella terza pagina»). Non una riga in piu' dentro a una tabella
+     che c'e' gia': una CASELLA nuova, con il suo titolo e le sue righe,
+     scritta tutta dall'allenatore. Serve per quello che il programma non
+     prevede — una nota tattica, due numeri che tiene lui, quello che gli
+     serve su quell'avversario e su nessun altro. */
+  globale.avAggiungiBox = function () {
+    const s = avStato();
+    if (!s) return;
+    if (!Array.isArray(s.boxExtra)) s.boxExtra = [];
+    s.boxExtra.push({ titolo: '', righe: [{ etichetta: '', valore: '' }] });
+    if (globale.renderScoutingReport && globale.activeTeam) globale.renderScoutingReport(globale.activeTeam());
+  };
+  globale.avViaBoxExtra = function (i) {
+    const s = avStato();
+    if (!s || !Array.isArray(s.boxExtra)) return;
+    if (!confirm(P('av_togliBox') || 'Tolgo questa casella dal foglio?')) return;
+    s.boxExtra.splice(i, 1);
+    if (globale.renderScoutingReport && globale.activeTeam) globale.renderScoutingReport(globale.activeTeam());
+  };
+  globale.avAggiungiRigaExtra = function (i) {
+    const s = avStato();
+    if (!s || !Array.isArray(s.boxExtra) || !s.boxExtra[i]) return;
+    if (!Array.isArray(s.boxExtra[i].righe)) s.boxExtra[i].righe = [];
+    s.boxExtra[i].righe.push({ etichetta: '', valore: '' });
+    if (globale.renderScoutingReport && globale.activeTeam) globale.renderScoutingReport(globale.activeTeam());
+  };
+  globale.avViaRigaExtra = function (i, j) {
+    const s = avStato();
+    if (!s || !Array.isArray(s.boxExtra) || !s.boxExtra[i]) return;
+    s.boxExtra[i].righe.splice(j, 1);
+    if (globale.renderScoutingReport && globale.activeTeam) globale.renderScoutingReport(globale.activeTeam());
+  };
+  globale.avAggiungiRiga = function (percorso, modello) {
+    const s = avStato();
+    if (!s) return;
+    const parti = String(percorso).split('.');
+    let dove = s;
+    for (let k = 0; k < parti.length - 1; k++) {
+      if (dove[parti[k]] == null) dove[parti[k]] = {};
+      dove = dove[parti[k]];
+    }
+    const ultimo = parti[parti.length - 1];
+    if (!Array.isArray(dove[ultimo])) dove[ultimo] = [];
+    dove[ultimo].push(modello === 'quintetto'
+      ? { quintetto: '', plusMinus: '', minuti: '', possessi: '', punti: '', tiroPct: '' }
+      : { nome: '', quota: '', possessi: '', punti: '', ppp: '' });
+    if (globale.renderScoutingReport && globale.activeTeam) globale.renderScoutingReport(globale.activeTeam());
+  };
+  /* Una casella scrivibile. Fuori dalla modifica torna il testo e basta,
+     cosi' la stampa resta identica a prima. */
+  function avC(editable, percorso, valore, segnaposto, classe) {
+    const v = valore == null ? '' : String(valore);
+    if (!editable) return esc(vuoto(v));
+    return '<span class="av-campo' + (classe ? ' ' + classe : '') + '" contenteditable="true"' +
+      ' data-av="' + esc(percorso) + '" data-placeholder="' + esc(segnaposto || '—') + '"' +
+      ' oninput="avScritto(this)" onkeydown="avTasto(event, this)">' + esc(v) + '</span>';
+  }
+  /* I TITOLI E LE ETICHETTE SI SCRIVONO (06/10/2026, chiesto da Vince:
+     «devono essere editabili anche i titoli»). Quello scritto a mano vince
+     sul predefinito, e si tiene in statAvanzate.titoli, quindi resta anche
+     cambiando lingua e dopo una rilettura dei dati. */
+  function avTesto(s, chiave, predefinito) {
+    const m = s && s.titoli && s.titoli[chiave];
+    return (m != null && String(m).trim() !== '') ? String(m) : predefinito;
+  }
+  function avTit(editable, s, chiave, predefinito, tag) {
+    const v = avTesto(s, chiave, predefinito);
+    if (!editable) return esc(v);
+    return '<span class="av-campo av-titolo" contenteditable="true"' +
+      ' data-av="titoli.' + esc(chiave) + '" data-placeholder="' + esc(predefinito) + '"' +
+      ' oninput="avScritto(this)" onkeydown="avTasto(event, this)">' + esc(v) + '</span>';
+  }
+  function avVia(percorso, i) {
+    return '<button class="av-via" title="Togli questa riga" onclick="avViaRiga(\'' + percorso + '\',' + i + ')">&times;</button>';
+  }
+
+  function casella(titolo, righe, classe, sotto, editable, chiaveBox, s) {
     const corpo = righe.filter(function (r) { return r; }).map(function (r) {
-      return '<div class="print-line imp-riga"><span>' + esc(r[0]) + '</span>' +
-        (r[2] ? '<em class="imp-su">' + esc(r[2]) + '</em>' : '') +
-        '<b>' + esc(vuoto(r[1])) + '</b></div>';
+      /* r = [etichetta, valore, sotto-valore, percorso, percorsoSotto] */
+      /* SI MODIFICA TUTTO, titoli ed etichette comprese (06/10/2026).
+         Deciso, disfatto e rifatto nella stessa sera: prima «devono essere
+         editabili anche i titoli», poi «i titoli delle box non si cambiano»,
+         infine «vorrei modificare tutto». Vale l'ultima. Quello che non si
+         tocca e' il PREDEFINITO: se la casella non viene rinominata resta
+         il nome del programma, uguale in tutte e dodici le lingue. */
+      const et = (editable && r[3]) ? avTit(true, s, 'et.' + r[3], r[0]) : esc(r[0]);
+      return '<div class="print-line imp-riga"><span>' + et + '</span>' +
+        (r[2] || (editable && r[4]) ? '<em class="imp-su">' + (editable && r[4] ? avC(true, r[4], r[2], '—', 'av-su') : esc(r[2])) + '</em>' : '') +
+        '<b>' + (editable && r[3] ? avC(true, r[3], r[1], '—') : esc(vuoto(r[1]))) + '</b></div>';
     }).join('');
     return '<div class="print-report-box' + (classe ? ' ' + classe : '') + '">' +
-      '<h4>' + esc(titolo) + '</h4>' +
-      '<div class="print-report-body">' + (sotto ? '<h5>' + esc(sotto) + '</h5>' : '') +
+      (editable && chiaveBox ? '<button class="av-via av-via-box" title="Togli questa casella dal foglio" onclick="avViaBox(\'' + chiaveBox + '\')">&times;</button>' : '') +
+      '<h4>' + (editable && chiaveBox ? avTit(true, s, 'tit.' + chiaveBox, titolo) : esc(titolo)) + '</h4>' +
+      '<div class="print-report-body">' + (sotto ? '<h5>' + (editable && chiaveBox ? avTit(true, s, 'sot.' + chiaveBox, sotto) : esc(sotto)) + '</h5>' : '') +
         (corpo || '<div class="print-empty-line">—</div>') + '</div>' +
     '</div>';
   }
@@ -439,12 +594,14 @@
     return (elenco || []).filter(function (x) { return x && String(x.nome == null ? '' : x.nome).trim(); });
   }
 
-  function tabellaPlayTypes(titolo, elenco, e) {
-    elenco = soloPiene(elenco);
-    if (!elenco || !elenco.length) return '';
+  function tabellaPlayTypes(titolo, elenco, e, editable, percorso, chiaveBox, s) {
+    if (!editable) elenco = soloPiene(elenco);
+    elenco = elenco || [];
+    if (!elenco.length && !editable) return '';
     return '<div class="print-report-box">' +
-      '<h4>' + esc(titolo) + '</h4>' +
-      '<div class="print-report-body"><h5>' + esc(e.aPartita || 'Medie a partita') + '</h5>' +
+      (editable && chiaveBox ? '<button class="av-via av-via-box" title="Togli questa casella dal foglio" onclick="avViaBox(\'' + chiaveBox + '\')">&times;</button>' : '') +
+      '<h4>' + (editable && chiaveBox ? avTit(true, s, 'tit.' + chiaveBox, titolo) : esc(titolo)) + '</h4>' +
+      '<div class="print-report-body"><h5>' + (editable && chiaveBox ? avTit(true, s, 'sot.' + chiaveBox, e.aPartita || 'Medie a partita') : esc(e.aPartita || 'Medie a partita')) + '</h5>' +
       '<table class="imp-tab">' +
       '<colgroup><col><col class="imp-s"><col class="imp-s"><col class="imp-s"></colgroup>' +
       '<thead><tr><th>' + esc(e.playType || 'Play type') + '</th><th>%</th>' +
@@ -454,64 +611,139 @@
          non ci sta viene TAGLIATO invece che rimpicciolito. Otto coprono
          quasi tutti i possessi, e la coda della lista non serve a preparare
          una partita. */
-      elenco.slice(0, 8).map(function (x) {
-        return '<tr><td class="imp-nomi">' + esc(x.nome) + '</td><td>' + esc(x.quota) + '</td>' +
-          '<td>' + esc(vuoto(x.possessi)) + '</td>' +
-          '<td><b>' + esc(vuoto(x.ppp)) + '</b></td></tr>';
+      elenco.slice(0, editable ? 20 : 8).map(function (x, i) {
+        if (!editable) {
+          return '<tr><td class="imp-nomi">' + esc(x.nome) + '</td><td>' + esc(x.quota) + '</td>' +
+            '<td>' + esc(vuoto(x.possessi)) + '</td>' +
+            '<td><b>' + esc(vuoto(x.ppp)) + '</b></td></tr>';
+        }
+        const b = percorso + '.' + i + '.';
+        return '<tr><td class="imp-nomi">' + avVia(percorso, i) +
+            avC(true, b + 'nome', x.nome, e.playType || 'Play type', 'av-largo') + '</td>' +
+          '<td>' + avC(true, b + 'quota', x.quota, '%') + '</td>' +
+          '<td>' + avC(true, b + 'possessi', x.possessi, '—') + '</td>' +
+          '<td><b>' + avC(true, b + 'ppp', x.ppp, '—') + '</b></td></tr>';
       }).join('') +
+      (editable ? '<tr class="av-piu-riga"><td colspan="4"><button class="av-piu" onclick="avAggiungiRiga(\'' + percorso + '\')">+ ' + esc(e.aggiungiRiga || 'riga') + '</button></td></tr>' : '') +
       '</tbody></table></div></div>';
   }
 
-  function paginaSquadraHtml(team, opp, titolo, dati, etichette) {
+  /* Le caselle aggiunte a mano. In stampa escono come tutte le altre; le
+     righe lasciate vuote non ci vanno, come per i play type. */
+  function caselleExtra(s, editable, e) {
+    const elenco = Array.isArray(s.boxExtra) ? s.boxExtra : [];
+    return elenco.map(function (b, i) {
+      const righe = Array.isArray(b.righe) ? b.righe : [];
+      const piene = editable ? righe : righe.filter(function (r) {
+        return r && (String(r.etichetta || '').trim() || String(r.valore || '').trim());
+      });
+      if (!piene.length && !editable) return '';
+      const corpo = piene.map(function (r, j) {
+        if (!editable) {
+          return '<div class="print-line imp-riga"><span>' + esc(r.etichetta || '') + '</span>' +
+            '<b>' + esc(vuoto(r.valore)) + '</b></div>';
+        }
+        const b2 = 'boxExtra.' + i + '.righe.' + j + '.';
+        return '<div class="print-line imp-riga">' +
+          '<span><button class="av-via" title="Togli questa riga" onclick="avViaRigaExtra(' + i + ',' + j + ')">&times;</button>' +
+          avC(true, b2 + 'etichetta', r.etichetta, e.etichetta || 'voce', 'av-largo') + '</span>' +
+          '<b>' + avC(true, b2 + 'valore', r.valore, '—') + '</b></div>';
+      }).join('');
+      return '<div class="print-report-box">' +
+        (editable ? '<button class="av-via av-via-box" title="Togli questa casella dal foglio" onclick="avViaBoxExtra(' + i + ')">&times;</button>' : '') +
+        '<h4>' + (editable ? avC(true, 'boxExtra.' + i + '.titolo', b.titolo, e.titoloCasella || 'Titolo', 'av-titolo') : esc(b.titolo || '')) + '</h4>' +
+        '<div class="print-report-body">' + (corpo || '<div class="print-empty-line">—</div>') +
+        (editable ? '<div class="av-rimetti"><button class="av-piu" onclick="avAggiungiRigaExtra(' + i + ')">+ ' + esc(e.aggiungiRiga || 'riga') + '</button></div>' : '') +
+        '</div></div>';
+    }).join('');
+  }
+
+  function paginaSquadraHtml(team, opp, titolo, dati, etichette, editable) {
     const g = globale;
     const s = dati || {};
     const e = etichette || {};
     const acc = (team && typeof team.colorHex === 'string' && /^#[0-9a-f]{6}$/i.test(team.colorHex)) ? team.colorHex : '#2f6ba8';
     const intestazione = g.scoutingLetterheadHtml ? g.scoutingLetterheadHtml(team, opp) : '';
+    /* Le caselle tolte restano scritte nel modello: il foglio si ricostruisce
+       sempre uguale, e si rimettono con un tasto. */
+    if (!Array.isArray(s.boxNascosti)) s.boxNascosti = [];
+    const tolto = function (k) { return s.boxNascosti.indexOf(k) >= 0; };
     /* Come per i play type: le righe lasciate vuote non vanno sul foglio. */
-    const q = (s.quintetti || []).filter(function (x) {
+    const q = (editable ? (s.quintetti || []) : (s.quintetti || []).filter(function (x) {
       return x && String(x.quintetto == null ? '' : x.quintetto).trim();
-    }).slice(0, 6);   // sei quintetti sono quelli su cui si prepara
-    const quintetti = q.length ? '<div class="print-report-box imp-larga">' +
-      '<h4>' + esc(e.quintetti || 'Quintetti') + '</h4>' +
+    })).slice(0, editable ? 20 : 6);   // sei quintetti sono quelli su cui si prepara
+    const quintetti = (q.length || editable) ? '<div class="print-report-box imp-larga">' +
+      (editable ? '<button class="av-via av-via-box" title="Togli questa casella dal foglio" onclick="avViaBox(\'quintetti\')">&times;</button>' : '') +
+      '<h4>' + (editable ? avTit(true, s, 'tit.quintetti', e.quintetti || 'Quintetti') : esc(e.quintetti || 'Quintetti')) + '</h4>' +
       '<div class="print-report-body"><table class="imp-tab">' +
       '<colgroup><col><col class="imp-c"><col class="imp-c"><col class="imp-c"><col class="imp-c"><col class="imp-c2"></colgroup>' +
       '<thead><tr>' +
         '<th>' + esc(e.quintetto || 'Quintetto') + '</th><th>+/-</th><th>' + esc(e.min || 'Min') + '</th>' +
         '<th>' + esc(e.poss || 'Poss') + '</th><th>' + esc(e.pt || 'Pt') + '</th><th>' + esc(e.tiro || 'Tiro') + '</th>' +
       '</tr></thead><tbody>' +
-      q.map(function (x) {
-        return '<tr><td class="imp-nomi">' + esc(x.quintetto) + '</td>' +
-          '<td>' + esc(segno(x.plusMinus)) + '</td><td>' + esc(vuoto(x.minuti)) + '</td>' +
-          '<td>' + esc(vuoto(x.possessi)) + '</td><td>' + esc(vuoto(x.punti)) + '</td>' +
-          '<td>' + esc(vuoto(x.tiroPct)) + '</td></tr>';
-      }).join('') + '</tbody></table></div></div>' : '';
+      q.map(function (x, i) {
+        if (!editable) {
+          return '<tr><td class="imp-nomi">' + esc(x.quintetto) + '</td>' +
+            '<td>' + esc(segno(x.plusMinus)) + '</td><td>' + esc(vuoto(x.minuti)) + '</td>' +
+            '<td>' + esc(vuoto(x.possessi)) + '</td><td>' + esc(vuoto(x.punti)) + '</td>' +
+            '<td>' + esc(vuoto(x.tiroPct)) + '</td></tr>';
+        }
+        const b = 'quintetti.' + i + '.';
+        return '<tr><td class="imp-nomi">' + avVia('quintetti', i) +
+          avC(true, b + 'quintetto', x.quintetto, e.quintetto || 'Quintetto', 'av-largo') + '</td>' +
+          '<td>' + avC(true, b + 'plusMinus', x.plusMinus, '+/-') + '</td>' +
+          '<td>' + avC(true, b + 'minuti', x.minuti, '—') + '</td>' +
+          '<td>' + avC(true, b + 'possessi', x.possessi, '—') + '</td>' +
+          '<td>' + avC(true, b + 'punti', x.punti, '—') + '</td>' +
+          '<td>' + avC(true, b + 'tiroPct', x.tiroPct, '—') + '</td></tr>';
+      }).join('') +
+      (editable ? '<tr class="av-piu-riga"><td colspan="6"><button class="av-piu" onclick="avAggiungiRiga(\'quintetti\',\'quintetto\')">+ ' + esc(e.aggiungiRiga || 'riga') + '</button></td></tr>' : '') +
+      '</tbody></table></div></div>' : '';
 
-    return '<div class="print-page pr-scouting-page" style="--pacc:' + acc + ';">' + (intestazione || '') +
-      '<h4 class="print-page-title">' + esc(titolo || '') + '</h4>' +
+    /* IL MARCHIO CHE RIACCENDE I CLIC (06/10/2026). In anteprima il foglio
+       nasce con pointer-events:none — e' nato come una figurina da
+       guardare. I clic tornano SOLO sulle pagine marcate
+       pr-scouting-page-editable. Senza questa classe i campi c'erano,
+       erano contenteditable, e non si riusciva a cliccarli: si vedeva
+       tutto e non si toccava niente. */
+    return '<div class="print-page pr-scouting-page' + (editable ? ' pr-scouting-page-editable' : '') + '" style="--pacc:' + acc + ';">' + (intestazione || '') +
+      '<h4 class="print-page-title">' + (editable ? avTit(true, s, 'tit.pagina', titolo || '') : esc(titolo || '')) + '</h4>' +
       '<div class="print-report-grid">' +
-        casella(e.attacco || 'Attacco', [
-          [e.punti || 'Punti', s.punti],
-          s.puntiPerPossesso ? [e.ppp || 'Punti per possesso', s.puntiPerPossesso] : null,
-          [e.tiroCampo || 'Tiro', s.tiroPct, s.tiroSu],   // nella casella a meta' larghezza "Tiro dal campo" andava a capo
-          [e.due || 'Da due', s.duePct, s.dueSu],
-          [e.tre || 'Da tre', s.trePct, s.treSu],
-          [e.liberi || 'Tiri liberi', s.liberiPct, s.liberiSu],
-          [e.assist || 'Assist', s.assist],
-        ], '', e.aPartita || 'Medie a partita') +
-        casella(e.tabellone || 'Palla e tabellone', [
-          [e.rimbalzi || 'Rimbalzi', s.rimbalzi],
-          [e.rimbOff || 'Rimbalzi offensivi', s.rimbalziOff],
-          [e.rimbDif || 'Rimbalzi difensivi', s.rimbalziDif],
-          [e.pp || 'Palle perse', s.pallePerse],
-          [e.rec || 'Recuperi', s.recuperi],
-          [e.stoppate || 'Stoppate', s.stoppate],
-        ], '', e.aPartita || 'Medie a partita') +
-        tabellaPlayTypes(e.ptAttacco || 'Play types — attacco', (s.playTypes || {}).attacco, e) +
-        tabellaPlayTypes(e.ptDifesa || 'Play types — difesa', (s.playTypes || {}).difesa, e) +
-        quintetti +
+        (tolto('attacco') ? '' : casella(e.attacco || 'Attacco', [
+          [e.punti || 'Punti', s.punti, '', 'punti'],
+          (editable || s.puntiPerPossesso) ? [e.ppp || 'Punti per possesso', s.puntiPerPossesso, '', 'puntiPerPossesso'] : null,
+          [e.tiroCampo || 'Tiro', s.tiroPct, s.tiroSu, 'tiroPct', 'tiroSu'],   // nella casella a meta' larghezza "Tiro dal campo" andava a capo
+          [e.due || 'Da due', s.duePct, s.dueSu, 'duePct', 'dueSu'],
+          [e.tre || 'Da tre', s.trePct, s.treSu, 'trePct', 'treSu'],
+          [e.liberi || 'Tiri liberi', s.liberiPct, s.liberiSu, 'liberiPct', 'liberiSu'],
+          [e.assist || 'Assist', s.assist, '', 'assist'],
+        ], '', e.aPartita || 'Medie a partita', editable, 'attacco', s)) +
+        (tolto('tabellone') ? '' : casella(e.tabellone || 'Dati squadra', [
+          [e.rimbalzi || 'Rimbalzi', s.rimbalzi, '', 'rimbalzi'],
+          [e.rimbOff || 'Rimbalzi offensivi', s.rimbalziOff, '', 'rimbalziOff'],
+          [e.rimbDif || 'Rimbalzi difensivi', s.rimbalziDif, '', 'rimbalziDif'],
+          [e.pp || 'Palle perse', s.pallePerse, '', 'pallePerse'],
+          [e.rec || 'Recuperi', s.recuperi, '', 'recuperi'],
+          [e.stoppate || 'Stoppate', s.stoppate, '', 'stoppate'],
+        ], '', e.aPartita || 'Medie a partita', editable, 'tabellone', s)) +
+        (tolto('ptAttacco') ? '' : tabellaPlayTypes(e.ptAttacco || 'Play types — attacco', (s.playTypes || {}).attacco, e, editable, 'playTypes.attacco', 'ptAttacco', s)) +
+        (tolto('ptDifesa') ? '' : tabellaPlayTypes(e.ptDifesa || 'Play types — difesa', (s.playTypes || {}).difesa, e, editable, 'playTypes.difesa', 'ptDifesa', s)) +
+        (tolto('quintetti') ? '' : quintetti) +
+        caselleExtra(s, editable, e) +
+        (editable ? '<div class="print-report-box av-nuova-casella" onclick="avAggiungiBox()" title="Aggiungi una casella tua">' +
+          '<span class="pg-piu">+</span></div>' : '') +
       '</div>' +
-      (s.fonte ? '<div class="imp-fonte">' + esc(s.fonte) + (s.data ? ' · ' + esc(s.data) : '') + '</div>' : '') +
+      (editable && s.boxNascosti.length
+        ? '<div class="av-rimetti"><button class="av-piu" onclick="avRimettiBox()">' +
+          esc((e.rimettiBox || 'Rimetti le caselle tolte')) + ' (' + s.boxNascosti.length + ')</button></div>'
+        : '') +
+      /* LA RIGA DELLA FONTE NON VA SUL FOGLIO (06/10/2026, ordine di Vince:
+         «togli dalla scheda statistiche avanzate quella parte scritta
+         piccolissima che dice i dati da dove vengono, e' superflua»).
+         Era un paragrafo in corpo minuscolo in fondo alla pagina: su un
+         foglio che si porta in panchina non serve a niente e ruba spazio.
+         Il dato NON si perde: resta nel file vdm-dati.json e nel modello,
+         quindi si sa sempre da dove vengono i numeri andando a guardare. */
     '</div>';
   }
 
@@ -524,15 +756,42 @@
     '.imp-su{font-style:normal;opacity:.6;font-variant-numeric:tabular-nums;font-size:.9em;white-space:nowrap}' +
     '.imp-larga{grid-column:1/-1}' +
     '.imp-tab{width:100%;border-collapse:collapse;table-layout:fixed;padding-right:2px}' +
-    '.imp-tab th{font-size:.8em;text-transform:uppercase;letter-spacing:.3px;opacity:.7;text-align:right;padding:0 0 3px 8px;font-weight:700}' +
+    '.imp-tab th{font-size:.8em;text-transform:uppercase;letter-spacing:.3px;opacity:.7;text-align:right;padding:0 0 3px 8px;font-weight:700;white-space:nowrap}' +
     '.imp-tab th:first-child{text-align:left;padding-left:0}' +
-    '.imp-tab td{text-align:right;padding:2px 0 2px 8px;font-variant-numeric:tabular-nums;vertical-align:top}' +
+    '.imp-tab td{text-align:right;padding:2px 0 2px 8px;font-variant-numeric:tabular-nums;vertical-align:top;white-space:nowrap}' +
     '.imp-tab .imp-nomi{text-align:left;padding-left:0;line-height:1.25}' +
     '.imp-tab col.imp-c{width:42px}' +
-    '.imp-tab col.imp-s{width:34px}' +
+    /* I NUMERI ANDAVANO A CAPO (07/10/2026). Con 34px "17.6%" si spezzava
+       in "17." e "6%", "0.99" in "0.9" e "9", e l'intestazione POSS in
+       POS/S: il foglio stampato era illeggibile. Colonne piu' larghe e
+       niente a capo sui numeri; il nome del play type ha gia' i puntini. */
+    '.imp-tab col.imp-s{width:46px}' +
     '.imp-tab td.imp-nomi{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:0}' +
     '.imp-tab col.imp-c2{width:52px}' +
-    '.imp-fonte{margin-top:6px;font-size:.72em;opacity:.55}';
+    '.imp-fonte{margin-top:6px;font-size:.72em;opacity:.55}' +
+    /* LA PAGINA DELLE AVANZATE SCRIVIBILE (06/10/2026). Si vede solo
+       nell'anteprima modificabile: in stampa non c'e' niente di tutto
+       questo. */
+    '.av-campo{display:inline-block;min-width:2.2em;outline:0;border-bottom:1px dotted #c6cfd9;padding:0 2px;white-space:pre-wrap}' +
+    '.av-campo:focus{border-bottom-color:var(--pacc,#12365c);background:#eef4fb}' +
+    '.av-campo:empty::before{content:attr(data-placeholder);color:#aab3bd}' +
+    '.av-campo.av-largo{min-width:7em}' +
+    '.av-campo.av-titolo{min-width:4em;border-bottom-style:dashed;font:inherit;color:inherit}' +
+    '.av-campo.av-su{min-width:3em;font-style:normal}' +
+    '.print-report-box{position:relative}' +
+    '.av-via{border:0;background:transparent;color:#b9c2cc;cursor:pointer;font-size:13px;line-height:1;padding:0 3px;border-radius:4px}' +
+    '.av-via:hover{color:#fff;background:#d1495b}' +
+    '.av-via-box{position:absolute;top:3px;right:4px;z-index:2;font-size:15px}' +
+    '.av-piu{border:1px dashed #c2ccd6;background:#fbfcfd;color:#7d8794;border-radius:5px;' +
+      'padding:1px 8px;font-size:.92em;cursor:pointer}' +
+    '.av-piu:hover{border-color:var(--pacc,#12365c);color:var(--pacc,#12365c);background:#f2f7fc}' +
+    '.av-piu-riga td{border:0!important;padding-top:3px!important}' +
+    '.av-rimetti{margin-top:6px;text-align:right}' +
+    '.av-nuova-casella{border:1px dashed #c2ccd6;background:#fbfcfd;display:flex;align-items:center;' +
+      'justify-content:center;cursor:pointer;min-height:54px}' +
+    '.av-nuova-casella:hover{border-color:var(--pacc,#12365c);background:#f2f7fc}' +
+    '.av-nuova-casella .pg-piu{font-size:22px;color:#9fb0c0;font-weight:700}' +
+    '.av-nuova-casella:hover .pg-piu{color:var(--pacc,#12365c)}';
 
   function aggiungiStile(documento) {
     const d = documento || globale.document;
@@ -844,6 +1103,10 @@
           stats: x.stats || null,
           avanzate: x.avanzate || x.statAvanzate || null,
           playTypes: typeof x.playTypes === 'string' ? x.playTypes : '',
+          /* LE QUATTRO RIGHE DEL PERSONNEL. Qui dentro si perdevano: il file
+             le portava, applicaIA sapeva leggerle, ma questa mappatura non
+             le copiava e arrivavano vuote. */
+          caratteristiche: x.caratteristiche || x.traits || null,
         };
       }),
       logo: j.logo || j.stemma || '',
@@ -982,7 +1245,7 @@
       a_ppp: ' points per possession',
       a_altri: '…and others: ',
       h_attacco: 'Offence',
-      h_tabellone: 'Ball and board',
+      h_tabellone: 'Team data',
       ann: 'Cancel', scrivi: 'Write into the cards'
     },
     it: {
@@ -1084,7 +1347,7 @@
       a_ppp: ' punti per possesso',
       a_altri: '…e altri ',
       h_attacco: 'Attacco',
-      h_tabellone: 'Palla e tabellone',
+      h_tabellone: 'Dati squadra',
       ann: 'Annulla', scrivi: 'Scrivi nelle schede'
     },
     es: {
@@ -1186,7 +1449,7 @@
       a_ppp: ' puntos por posesión',
       a_altri: '…y otros ',
       h_attacco: 'Ataque',
-      h_tabellone: 'Balón y tablero',
+      h_tabellone: 'Datos del equipo',
       ann: 'Cancelar', scrivi: 'Escribir en las fichas'
     },
     fr: {
@@ -1288,7 +1551,7 @@
       a_ppp: ' points par possession',
       a_altri: '…et d\'autres ',
       h_attacco: 'Attaque',
-      h_tabellone: 'Ballon et panneau',
+      h_tabellone: 'Données de l’équipe',
       ann: 'Annuler', scrivi: 'Écrire dans les fiches'
     },
     pt: {
@@ -1389,7 +1652,7 @@
       a_ppp: ' pontos por posse',
       a_altri: '…e outros ',
       h_attacco: 'Ataque',
-      h_tabellone: 'Bola e tabela',
+      h_tabellone: 'Dados da equipa',
       ann: 'Cancelar', scrivi: 'Escrever nas fichas'
     },
     de: {
@@ -1490,7 +1753,7 @@
       a_ppp: ' Punkte pro Ballbesitz',
       a_altri: '…und weitere ',
       h_attacco: 'Angriff',
-      h_tabellone: 'Ball und Brett',
+      h_tabellone: 'Mannschaftsdaten',
       ann: 'Abbrechen', scrivi: 'In die Karten schreiben'
     },
     lt: {
@@ -1591,7 +1854,7 @@
       a_ppp: ' taškai už ataką',
       a_altri: '…ir dar ',
       h_attacco: 'Puolimas',
-      h_tabellone: 'Kamuolys ir skydas',
+      h_tabellone: 'Komandos duomenys',
       ann: 'Atšaukti', scrivi: 'Įrašyti į korteles'
     },
     pl: {
@@ -1692,7 +1955,7 @@
       a_ppp: ' punktów na posiadanie',
       a_altri: '…i jeszcze ',
       h_attacco: 'Atak',
-      h_tabellone: 'Piłka i tablica',
+      h_tabellone: 'Dane drużyny',
       ann: 'Anuluj', scrivi: 'Zapisz w kartach'
     },
     ru: {
@@ -1793,7 +2056,7 @@
       a_ppp: ' очка за владение',
       a_altri: '…и ещё ',
       h_attacco: 'Нападение',
-      h_tabellone: 'Мяч и щит',
+      h_tabellone: 'Данные команды',
       ann: 'Отмена', scrivi: 'Записать в карточки'
     },
     zh: {
@@ -1894,7 +2157,7 @@
       a_ppp: ' 每回合得分',
       a_altri: '…还有 ',
       h_attacco: '进攻',
-      h_tabellone: '球与篮板',
+      h_tabellone: '球队数据',
       ann: '取消', scrivi: '写入卡片'
     },
     ja: {
@@ -1995,7 +2258,7 @@
       a_ppp: ' 1ポゼッション得点',
       a_altri: '…ほか ',
       h_attacco: 'オフェンス',
-      h_tabellone: 'ボールとボード',
+      h_tabellone: 'チームデータ',
       ann: 'キャンセル', scrivi: 'カードに書き込む'
     },
     ko: {
@@ -2096,7 +2359,7 @@
       a_ppp: ' 포제션당 득점',
       a_altri: '…그 외 ',
       h_attacco: '공격',
-      h_tabellone: '볼과 보드',
+      h_tabellone: '팀 데이터',
       ann: '취소', scrivi: '카드에 쓰기'
     }
   };
@@ -2183,7 +2446,7 @@
       forma: "The shape of the file:",
       chiedi: {
         logo: "the team logo (a direct link to the image), in \"logo\"",
-        foto: "a photo of each player (a direct link to the image), in \"foto\"",
+        foto: "a photo of each player (a direct link to the image), in \"foto\" — a close-up head shot with the face centred, not a crop from an action photo",
         player: "jersey number, position, height and year of birth, in \"numero\", \"ruolo\", \"altezza\", \"nascita\"",
         stat: "per-game statistics in \"stats\": pts, reb, ast, p2, p3, ft",
         avanzate: "advanced statistics in \"avanzate\" (minutes, games, points per possession, offensive/defensive rebounds, steals, turnovers, fouls drawn, plus/minus), the team totals in \"squadraStat\", and the best lineups in \"quintetti\"",
@@ -2239,7 +2502,7 @@
       forma: "Com'è fatto il file:",
       chiedi: {
         logo: "lo stemma della squadra (un link diretto all'immagine), in \"logo\"",
-        foto: "una foto di ogni giocatrice (un link diretto all'immagine), in \"foto\"",
+        foto: "una foto di ogni giocatrice (un link diretto all'immagine), in \"foto\" — un primo piano col volto centrato, non un ritaglio da una foto di gioco",
         player: "numero di maglia, ruolo, altezza e anno di nascita, in \"numero\", \"ruolo\", \"altezza\", \"nascita\"",
         stat: "le statistiche a partita in \"stats\": pts, reb, ast, p2, p3, ft",
         avanzate: "le statistiche avanzate in \"avanzate\" (minuti, partite, punti per possesso, rimbalzi offensivi/difensivi, palle recuperate, palle perse, falli subiti, più/meno), i totali di squadra in \"squadraStat\" e i migliori quintetti in \"quintetti\"",
@@ -2295,7 +2558,7 @@
       forma: "Cómo es el archivo:",
       chiedi: {
         logo: "el escudo del equipo (un enlace directo a la imagen), en \"logo\"",
-        foto: "una foto de cada jugadora (un enlace directo a la imagen), en \"foto\"",
+        foto: "una foto de cada jugadora (un enlace directo a la imagen), en \"foto\" — un primer plano con la cara centrada, no un recorte de una foto de juego",
         player: "dorsal, posición, altura y año de nacimiento, en \"numero\", \"ruolo\", \"altezza\", \"nascita\"",
         stat: "las estadísticas por partido en \"stats\": pts, reb, ast, p2, p3, ft",
         avanzate: "las estadísticas avanzadas en \"avanzate\" (minutos, partidos, puntos por posesión, rebotes ofensivos/defensivos, robos, pérdidas, faltas recibidas, más/menos), los totales del equipo en \"squadraStat\" y los mejores quintetos en \"quintetti\"",
@@ -2351,7 +2614,7 @@
       forma: "À quoi ressemble le fichier :",
       chiedi: {
         logo: "le logo de l'équipe (un lien direct vers l'image), dans \"logo\"",
-        foto: "une photo de chaque joueuse (un lien direct vers l'image), dans \"foto\"",
+        foto: "une photo de chaque joueuse (un lien direct vers l'image), dans \"foto\" — un portrait en gros plan, visage centré, pas un recadrage d'une photo de match",
         player: "numéro de maillot, poste, taille et année de naissance, dans \"numero\", \"ruolo\", \"altezza\", \"nascita\"",
         stat: "les statistiques par match dans \"stats\" : pts, reb, ast, p2, p3, ft",
         avanzate: "les statistiques avancées dans \"avanzate\" (minutes, matchs, points par possession, rebonds offensifs/défensifs, interceptions, balles perdues, fautes provoquées, plus/moins), les totaux de l'équipe dans \"squadraStat\" et les meilleurs cinq dans \"quintetti\"",
@@ -2407,7 +2670,7 @@
       forma: "Como é o ficheiro:",
       chiedi: {
         logo: "o emblema da equipa (uma ligação direta para a imagem), em \"logo\"",
-        foto: "uma foto de cada jogadora (uma ligação direta para a imagem), em \"foto\"",
+        foto: "uma foto de cada jogadora (uma ligação direta para a imagem), em \"foto\" — um grande plano com o rosto centrado, não um recorte de uma foto de jogo",
         player: "número da camisola, posição, altura e ano de nascimento, em \"numero\", \"ruolo\", \"altezza\", \"nascita\"",
         stat: "as estatísticas por jogo em \"stats\": pts, reb, ast, p2, p3, ft",
         avanzate: "as estatísticas avançadas em \"avanzate\" (minutos, jogos, pontos por posse, ressaltos ofensivos/defensivos, roubos, perdas de bola, faltas sofridas, mais/menos), os totais da equipa em \"squadraStat\" e os melhores cincos em \"quintetti\"",
@@ -2463,7 +2726,7 @@
       forma: "So sieht die Datei aus:",
       chiedi: {
         logo: "das Vereinswappen (ein direkter Link zum Bild), in \"logo\"",
-        foto: "ein Foto jeder Spielerin (ein direkter Link zum Bild), in \"foto\"",
+        foto: "ein Foto jeder Spielerin (ein direkter Link zum Bild), in \"foto\" — eine Nahaufnahme mit zentriertem Gesicht, kein Ausschnitt aus einem Spielfoto",
         player: "Trikotnummer, Position, Größe und Geburtsjahr, in \"numero\", \"ruolo\", \"altezza\", \"nascita\"",
         stat: "die Statistik pro Spiel in \"stats\": pts, reb, ast, p2, p3, ft",
         avanzate: "die erweiterte Statistik in \"avanzate\" (Minuten, Spiele, Punkte pro Ballbesitz, Offensiv-/Defensivrebounds, Steals, Ballverluste, gezogene Fouls, Plus/Minus), die Mannschaftssummen in \"squadraStat\" und die besten Fünfer in \"quintetti\"",
@@ -2518,7 +2781,7 @@
       forma: "Kaip atrodo failas:",
       chiedi: {
         logo: "komandos logotipas (tiesioginė nuoroda į paveikslėlį), laukelyje \"logo\"",
-        foto: "kiekvienos žaidėjos nuotrauka (tiesioginė nuoroda į paveikslėlį), laukelyje \"foto\"",
+        foto: "kiekvienos žaidėjos nuotrauka (tiesioginė nuoroda į paveikslėlį), laukelyje \"foto\" — portretas iš arti su centruotu veidu, o ne iškarpa iš varžybų nuotraukos",
         player: "marškinėlių numeris, pozicija, ūgis ir gimimo metai, laukeliuose \"numero\", \"ruolo\", \"altezza\", \"nascita\"",
         stat: "statistika per rungtynes laukelyje \"stats\": pts, reb, ast, p2, p3, ft",
         avanzate: "išplėstinė statistika laukelyje \"avanzate\" (minutės, rungtynės, taškai per ataką, puolimo/gynybos atkovoti kamuoliai, perimti kamuoliai, klaidos, išprovokuotos pražangos, pliusas/minusas), komandos sumos laukelyje \"squadraStat\" ir geriausi penketai laukelyje \"quintetti\"",
@@ -2573,7 +2836,7 @@
       forma: "Jak wygląda plik:",
       chiedi: {
         logo: "herb drużyny (bezpośredni link do obrazka), w \"logo\"",
-        foto: "zdjęcie każdej zawodniczki (bezpośredni link do obrazka), w \"foto\"",
+        foto: "zdjęcie każdej zawodniczki (bezpośredni link do obrazka), w \"foto\" — portret z bliska z wyśrodkowaną twarzą, nie kadr ze zdjęcia z meczu",
         player: "numer, pozycja, wzrost i rok urodzenia, w \"numero\", \"ruolo\", \"altezza\", \"nascita\"",
         stat: "statystyki na mecz w \"stats\": pts, reb, ast, p2, p3, ft",
         avanzate: "statystyki zaawansowane w \"avanzate\" (minuty, mecze, punkty na posiadanie, zbiórki w ataku/obronie, przechwyty, straty, sprowokowane faule, plus/minus), sumy drużyny w \"squadraStat\" i najlepsze piątki w \"quintetti\"",
@@ -2628,7 +2891,7 @@
       forma: "Как устроен файл:",
       chiedi: {
         logo: "эмблема команды (прямая ссылка на картинку), в \"logo\"",
-        foto: "фотография каждого игрока (прямая ссылка на картинку), в \"foto\"",
+        foto: "фотография каждого игрока (прямая ссылка на картинку), в \"foto\" — портрет крупным планом, лицо по центру, а не фрагмент игрового снимка",
         player: "игровой номер, позиция, рост и год рождения, в \"numero\", \"ruolo\", \"altezza\", \"nascita\"",
         stat: "статистика за матч в \"stats\": pts, reb, ast, p2, p3, ft",
         avanzate: "продвинутая статистика в \"avanzate\" (минуты, матчи, очки за владение, подборы в нападении/защите, перехваты, потери, заработанные фолы, плюс/минус), командные итоги в \"squadraStat\" и лучшие пятёрки в \"quintetti\"",
@@ -2681,7 +2944,7 @@
       forma: "文件的样子：",
       chiedi: {
         logo: "球队队徽（图片的直接链接），放在 \"logo\"",
-        foto: "每名球员的照片（图片的直接链接），放在 \"foto\"",
+        foto: "每名球员的照片（图片的直接链接），放在 \"foto\"——头像特写，脸部居中，不要用比赛照片裁切的",
         player: "球衣号码、位置、身高和出生年份，放在 \"numero\"、\"ruolo\"、\"altezza\"、\"nascita\"",
         stat: "场均统计放在 \"stats\"：pts、reb、ast、p2、p3、ft",
         avanzate: "进阶统计放在 \"avanzate\"（出场时间、场次、每回合得分、前场/后场篮板、抢断、失误、造犯规、正负值），球队总计放在 \"squadraStat\"，最佳阵容放在 \"quintetti\"",
@@ -2735,7 +2998,7 @@
       forma: "ファイルの形：",
       chiedi: {
         logo: "チームのロゴ（画像への直接リンク）を \"logo\" に",
-        foto: "各選手の写真（画像への直接リンク）を \"foto\" に",
+        foto: "各選手の写真（画像への直接リンク）を \"foto\" に（顔が中央に来る顔写真。試合写真の切り抜きは不可）",
         player: "背番号、ポジション、身長、生年を \"numero\"、\"ruolo\"、\"altezza\"、\"nascita\" に",
         stat: "1試合平均のスタッツを \"stats\" に：pts、reb、ast、p2、p3、ft",
         avanzate: "アドバンススタッツを \"avanzate\" に（出場時間、試合数、1ポゼッションあたり得点、オフェンス/ディフェンスリバウンド、スティール、ターンオーバー、獲得ファウル、プラスマイナス）、チーム合計を \"squadraStat\" に、ベストラインナップを \"quintetti\" に",
@@ -2788,7 +3051,7 @@
       forma: "파일의 모양:",
       chiedi: {
         logo: "팀 엠블럼(이미지 직접 링크)을 \"logo\" 에",
-        foto: "선수별 사진(이미지 직접 링크)을 \"foto\" 에",
+        foto: "선수별 사진(이미지 직접 링크)을 \"foto\" 에 — 얼굴이 가운데 오는 얼굴 사진, 경기 사진을 자른 것이 아닌 것",
         player: "등번호, 포지션, 키, 출생 연도를 \"numero\", \"ruolo\", \"altezza\", \"nascita\" 에",
         stat: "경기당 기록을 \"stats\" 에: pts, reb, ast, p2, p3, ft",
         avanzate: "고급 기록을 \"avanzate\" 에(출전 시간, 경기 수, 포제션당 득점, 공격/수비 리바운드, 스틸, 턴오버, 얻어낸 파울, 플러스마이너스), 팀 합계를 \"squadraStat\" 에, 최고의 라인업을 \"quintetti\" 에",
@@ -2813,7 +3076,7 @@
     { id: 'logo',     etic: 'c_logo',
       chiedi: 'the team logo (a direct link to the image), in "logo"' },
     { id: 'foto',     etic: 'c_foto',
-      chiedi: 'a photo of each player (a direct link to the image), in "foto"' },
+      chiedi: 'a photo of each player (a direct link to the image), in "foto" — a close-up head shot with the face centred, not a crop from an action photo' },
     { id: 'player',   etic: 'c_player',
       chiedi: 'jersey number, position, height and year of birth, in "numero", "ruolo", "altezza", "nascita"' },
     { id: 'stat',     etic: 'c_stat',
@@ -2935,7 +3198,11 @@
     '      "avanzate": { "minuti": "28:40", "partite": 22, "puntiPerPossesso": "1.04",',
     '                    "rimbalziOff": "1.2", "rimbalziDif": "3.9", "recuperi": "1.1",',
     '                    "pallePerse": "1.8", "falliSubiti": "3.4", "plusMinus": "9.6" },',
-    '      "playTypes": "ATT Catch and shoots 28% (1.12) - ATT Transitions 17% (1.24) - DIF Cuts 21% (0.74)"',
+    '      "playTypes": "ATT Catch and shoots 28% (1.12) - ATT Transitions 17% (1.24) - DIF Cuts 21% (0.74)",',
+    '      "caratteristiche": [ "Catch and shoot dalla curva, esce dai blocchi",',
+    '                           "Attacca il closeout di destro",',
+    '                           "Soffre il contatto fisico",',
+    '                           "Rimbalzo offensivo arrivando dal perimetro" ]',
     '    }',
     '  ],',
     '  "squadraStat": { "punti": "78.4", "tiroPct": "46.2%", "tiroSu": "28.1/60.8",',
@@ -3053,9 +3320,15 @@
      traduce, cosi' chi prepara il file scrive come si dice e non deve
      sapere i codici. */
   const RUOLI = [
-    [/play\s*\/?\s*guardia|combo/i, '12'], [/ala\s*[-\/]\s*pivot|power\s*forward/i, '4'],
+    [/play\s*\/?\s*guardia|combo/i, '12'],
+    /* "Ala grande" e "Centro" mancavano, e sono i due nomi che si leggono
+       piu' spesso sui siti italiani: "Ala grande" finiva sulla riga
+       generica /ala/ e usciva ALA PICCOLA, "Centro" non lo prendeva
+       nessuna riga e la casella del ruolo restava vuota. Vanno prima di
+       /ala/, che altrimenti se le mangia. */
+    [/ala\s*grande|ala\s*[-\/]\s*pivot|power\s*forward|^pf$/i, '4'],
     [/playmaker|^play$|point\s*guard|^pg$/i, '1'], [/guardia|shooting\s*guard|^sg$/i, '2'],
-    [/pivot|center|^c$/i, '5'], [/ala|forward|^sf$/i, '3'],
+    [/pivot|centro|center|centre|^c$/i, '5'], [/ala|forward|^sf$/i, '3'],
   ];
   function ruoloInCodice(v) {
     const t = String(v == null ? '' : v).trim();
@@ -3136,6 +3409,26 @@
           x.playTypes ? { playTypes: x.playTypes } : {});
       }
       if (x.foto) { g.photo = await portaDentroLaFoto(x.foto); foto++; }
+      /* LE QUATTRO RIGHE DEL PERSONNEL (le "caratteristiche" del primo
+         foglio). Prima l'importatore portava numeri, statistiche, avanzate
+         e foto ma non queste: su una squadra da dodici erano quarantotto
+         caselle da riempire a mano, una per una, mentre il resto arrivava
+         da solo. Arrivano come elenco, oppure come testo unico andato a
+         capo o separato da " - ".
+         UNA RIGA CHE IL FILE NON NOMINA NON SI CANCELLA: il silenzio del
+         file non deve buttare via quello che il coach ha gia' scritto a
+         mano — stessa regola che vale qui sotto per ruolo e altezza. */
+      if (x.caratteristiche) {
+        const righe = Array.isArray(x.caratteristiche)
+          ? x.caratteristiche
+          : String(x.caratteristiche).split(/\n|\s+[-–—]\s+/);
+        if (!Array.isArray(g.traits)) g.traits = [];
+        while (g.traits.length < 4) g.traits.push('');
+        righe.slice(0, 4).forEach(function (t, i) {
+          const v = String(t == null ? '' : t).trim();
+          if (v) g.traits[i] = v;
+        });
+      }
     }
     /* Anche su una scheda che gia' c'era: se il roster e' senza ruolo o
        altezza e l'IA li porta, si riempiono. Quello scritto a mano non si
@@ -3482,6 +3775,39 @@
     };
   }
 
+  /* ------------------------------------------------ DI CHI SONO QUESTI NUMERI?
+   * 10/10/2026. Il file dell'Italia e' finito dentro «Avversario 1», e il
+   * Personnel dell'avversaria e' uscito con le facce dell'Italia. Non era un
+   * difetto: il tasto dello Scouting scrive nell'avversaria, ed e' giusto
+   * cosi' — ma nessuno si era accorto di aver premuto quello.
+   * Vince: «il coach all'inizio mette il suo team, che e' sempre quello, e
+   * poi sceglie l'avversario da studiare».
+   * Qui si confronta il nome scritto DENTRO il file con quello di dove sta
+   * per finire. Se non coincidono si chiede, una volta, invece di scoprirlo
+   * una settimana dopo guardando un foglio sbagliato. */
+  function nomiDiversi(a, b) {
+    var pulisci = function (s) {
+      return String(s == null ? '' : s).toLowerCase()
+        .replace(/[^a-z0-9]+/g, ' ').trim();
+    };
+    var x = pulisci(a), y = pulisci(b);
+    if (!x || !y) return false;                 // senza nome non si disturba
+    if (x === y) return false;
+    if (x.indexOf(y) >= 0 || y.indexOf(x) >= 0) return false;   // "Italia" / "Italia W"
+    return true;
+  }
+
+  function vaBeneIlPosto(stato, dove, comeSiChiama) {
+    var j = stato && stato.dati && stato.dati.ia;
+    var dentro = j && j.squadra;
+    if (!nomiDiversi(dentro, comeSiChiama)) return true;
+    return confirm(
+      'Attenzione.\n\n'
+      + 'Nel file c\'e\' scritto che i numeri sono di «' + dentro + '»,\n'
+      + 'ma li stai mettendo in «' + comeSiChiama + '».\n\n'
+      + 'Li metto lo stesso?');
+  }
+
   /* ------------------------------------------------ IL PULSANTE DEL PERSONNEL */
   globale.importaStatistichePersonnel = async function () {
     const team = globale.personnelTeam ? globale.personnelTeam() : null;
@@ -3490,6 +3816,7 @@
     const stato = await pannelloIA(P('tit_ia') + ' — ' + (team.name || ''),
       { squadra: team.name || '', anteprima: anteprimaDi(elenco) });
     if (!stato) return;
+    if (!vaBeneIlPosto(stato, team, team.name || '')) return;
     const fatto = await applicaTutto(stato, elenco, team);
     globale.scheduleAutosave && globale.scheduleAutosave();
     ridisegnaTutto(team);
@@ -3508,6 +3835,7 @@
     const stato = await pannelloIA(P('tit_ia') + ' — ' + (opp.name || P('tit_avv')),
       { squadra: opp.name || '', anteprima: anteprimaDi(elenco) });
     if (!stato) return;
+    if (!vaBeneIlPosto(stato, opp, opp.name || '')) return;
     const fatto = await applicaTutto(stato, elenco, opp);
 
     globale.scheduleAutosave && globale.scheduleAutosave();
@@ -3866,7 +4194,7 @@
            preparato il file non ha trovato le statistiche — la pagina non
            si fa proprio. */
         if (!qualcheNumero(opp.statAvanzate)) return prima;
-        return prima + I.paginaSquadraHtml(team, opp, P('h_avsq'), opp.statAvanzate, etichetteStampa());
+        return prima + I.paginaSquadraHtml(team, opp, P('h_avsq'), opp.statAvanzate, etichetteStampa(), editable);
       };
       nuova._imp = true;
       globale.buildScoutingReportPageHtml = nuova;
