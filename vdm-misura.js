@@ -57,7 +57,13 @@
      vecchia continua a funzionare.
      L'evento parte sul clic anche se la pagina se ne va subito dopo: gtag
      manda con sendBeacon, che sopravvive al cambio di pagina. */
+  /* 26 dicembre 2026 — I TASTI DEL PLAYBOOK NON CONTAVANO.
+     Le pagine /scarica-playbook-mac.html e /scarica-playbook-win.html sono
+     nate dopo, e dentro non c'e' ne' "scarica-mac" ne' "scarica-win": i sei
+     tasti del Playbook non facevano scattare un solo evento. Stesso inciampo
+     del 9 ottobre, su pagine nuove. Aggiunte le due forme col playbook. */
   var TASTI = 'a[href*="scarica-mac"],a[href*="scarica-win"],'
+            + 'a[href*="scarica-playbook-mac"],a[href*="scarica-playbook-win"],'
             + 'a[href*="releases/latest/download"]';
 
   /* 9 ottobre 2026 — IL SECONDO EVENTO: il clic verso il negozio.
