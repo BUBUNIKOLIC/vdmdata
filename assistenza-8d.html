@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="img/vdm-icona.svg" type="image/svg+xml">
+<link rel="icon" href="img/vdm-icona-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="img/vdm-icona-180.png">
+<meta name="theme-color" content="#04060d">
+<title>Equal 8D Sound — Assistenza</title>
+<style>
+  :root{--fondo:#0b1220;--card:rgba(255,255,255,.045);--bordo:rgba(255,255,255,.10);
+        --txt:#e8eef7;--muted:#9fb3cc;--acc:#4c8dff;}
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--fondo);color:var(--txt);
+       font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  a{color:var(--acc);text-decoration:none;} a:hover{text-decoration:underline;}
+  .wrap{max-width:780px;margin:0 auto;padding:0 22px;}
+  .bar{border-bottom:1px solid var(--bordo);}
+  .bar .wrap{display:flex;align-items:center;height:60px;gap:16px;}
+  .logo{font-weight:800;letter-spacing:.5px;font-size:17px;} .logo b{color:var(--acc);}
+  .bar nav{margin-left:auto;display:flex;gap:18px;font-size:14px;} .bar nav a{color:var(--muted);}
+  h1{font-size:30px;margin:44px 0 8px;letter-spacing:-.4px;}
+  .sotto{color:var(--muted);margin:0 0 34px;}
+  h2{font-size:18px;margin:34px 0 8px;}
+  p{margin:0 0 14px;color:#d3ddea;}
+  .riq{border:1px solid var(--bordo);border-left:3px solid var(--acc);border-radius:11px;
+       padding:18px 20px;background:var(--card);margin:26px 0;}
+  .riq b{color:#fff;}
+  .dom{border-bottom:1px solid var(--bordo);padding:16px 0;}
+  .dom summary{cursor:pointer;font-weight:700;list-style:none;}
+  .dom summary::-webkit-details-marker{display:none;}
+  .dom summary::before{content:'+ ';color:var(--acc);font-weight:800;}
+  .dom[open] summary::before{content:'– ';}
+  .dom p{margin:12px 0 0;color:var(--muted);font-size:14.8px;}
+  .dom b{color:#dce6f3;}
+  footer{border-top:1px solid var(--bordo);margin-top:50px;padding:26px 0 50px;color:var(--muted);font-size:13.5px;}
+  footer .wrap{display:flex;gap:18px;flex-wrap:wrap;}
+  footer nav{margin-left:auto;display:flex;gap:18px;}
+  .en{margin-top:56px;padding-top:26px;border-top:2px dashed rgba(255,255,255,.14);}
+
+  /* interruttore di lingua, lo stesso delle altre pagine */
+  .swl{position:fixed;top:14px;right:14px;z-index:50;display:flex;border:2px solid rgba(255,255,255,.18);
+       background:rgba(6,10,20,.86);backdrop-filter:blur(6px);}
+  .swl button{background:none;border:0;color:#8f9fbd;font:inherit;font-size:11.5px;font-weight:800;
+       letter-spacing:.06em;padding:6px 11px;cursor:pointer;}
+  .swl button.on{background:linear-gradient(120deg,#00eaff,#4c8dff);color:#04060d;}
+  @media(max-width:640px){.swl{top:8px;right:8px;}}
+</style>
+</head>
+<body>
+
+<div class="bar"><div class="wrap">
+  <span class="logo">Equal <b>8D Sound</b></span>
+  <nav><a href="index.html">Home</a><a href="privacy-8d.html">Privacy</a></nav>
+</div></div>
+
+<div class="wrap">
+  <h1>Assistenza</h1>
+  <p class="sotto">Rispondo io, di persona. Non c'è un centralino.</p>
+
+  <div class="riq">
+    <p><b>Scrivimi:</b> <a href="mailto:info@vdmdata.it">info@vdmdata.it</a></p>
+    <p style="margin:0;color:var(--muted);font-size:14px;">Rispondo entro un paio di giorni lavorativi. Se il suono non si comporta come dovrebbe, scrivimi <b>che cuffie o casse stai usando</b> e <b>da quale applicazione arriva la musica</b>: con quelle due cose si capisce quasi sempre al primo colpo.</p>
+  </div>
+
+  <h2>Che cos'è</h2>
+  <p>Equal 8D Sound prende l'audio che il tuo Mac sta già suonando — da un lettore
+  musicale, da un sito, da un video — e lo fa girare intorno alla tua testa, lo equalizza
+  e, se vuoi, ne separa i sei strumenti. Non è un lettore e non ha una sua libreria:
+  continui ad ascoltare con l'applicazione che usi di solito.</p>
+
+  <h2>Domande frequenti</h2>
+
+  <details class="dom"><summary>Ho premuto TURN ON e non sento niente di diverso</summary>
+    <p>È quasi sempre il permesso. Per poter prendere il suono delle altre applicazioni,
+    macOS pretende che tu autorizzi Equal 8D Sound in <b>Impostazioni di Sistema →
+    Privacy e sicurezza → Registrazione schermo e audio di sistema</b>. Dai il permesso,
+    <b>chiudi e riapri l'applicazione</b>, e premi di nuovo TURN ON. Quando funziona, la
+    riga in alto dice «8D ON» seguito dal nome della tua uscita audio.</p></details>
+
+  <details class="dom"><summary>Perché chiede un permesso che parla di schermo?</summary>
+    <p>Perché su macOS l'audio delle altre applicazioni sta dentro quel permesso, insieme
+    alla registrazione dello schermo: è Apple che li tiene nella stessa voce. L'applicazione
+    usa solo l'audio: non guarda lo schermo, non fa fotografie dello schermo, non registra
+    video. Non apre nemmeno il microfono.</p></details>
+
+  <details class="dom"><summary>Serve per forza la cuffia?</summary>
+    <p>Funziona anche sugli altoparlanti, ma l'8D è fatto per la cuffia: è lì che il suono
+    gira davvero intorno. Nella casella <b>HEADPHONE CURVE</b> puoi scrivere il modello che
+    usi — per esempio SONY XM4 — e l'applicazione corregge le storture tipiche di quella
+    cuffia.</p></details>
+
+  <details class="dom"><summary>Che cosa fanno SPIN e SPACE?</summary>
+    <p><b>SPIN</b> è quanto tempo impiega il suono a fare un giro completo: più secondi,
+    più lento è il movimento. <b>SPACE</b> è quanto largo è quel giro, cioè quanto lontano
+    dalla testa arriva. Se l'effetto ti stanca, allarga SPIN e abbassa SPACE: il movimento
+    diventa un respiro invece che una giostra.</p></details>
+
+  <details class="dom"><summary>La separazione degli strumenti arriva in ritardo</summary>
+    <p>È normale, ed è scritto anche sotto l'interruttore. Per dividere voce, chitarra,
+    batteria, basso, piano e resto, l'applicazione deve ascoltare qualche secondo di musica
+    prima di poterla separare: il suono esce con un paio di secondi di ritardo. Per
+    ascoltare non cambia niente; se invece stai guardando un video, il labiale non sarà più
+    sincronizzato — in quel caso spegni la separazione e tieni acceso solo l'8D.</p></details>
+
+  <details class="dom"><summary>Il Mac fa fatica, la ventola parte</summary>
+    <p>Il lavoro pesante è quello della separazione degli strumenti, che usa un modello
+    neurale a ogni istante. Se il computer arranca, spegni <b>NEURAL SEPARATION</b>:
+    l'8D, l'equalizzatore e gli strumenti restano accesi e pesano pochissimo.</p></details>
+
+  <details class="dom"><summary>A cosa serve MY SOUND?</summary>
+    <p>È una regolazione pronta, da premere quando non hai voglia di muovere dieci cursori:
+    alza gli alti e dà corpo alle chitarre senza togliere i bassi. Da lì puoi comunque
+    cambiare quello che vuoi; <b>RESET</b> riporta tutto a com'era all'inizio.</p></details>
+
+  <details class="dom"><summary>I miei dati, la mia musica: dove finiscono?</summary>
+    <p>Da nessuna parte. L'applicazione non raccoglie niente, non ha account e non si
+    collega a internet: l'audio passa dentro il computer e non viene né registrato né
+    mandato a nessuno. C'è scritto per esteso nell'<a href="privacy-8d.html">informativa
+    sulla privacy</a>.</p></details>
+
+  <details class="dom"><summary>Ho comprato sul Mac App Store e voglio un rimborso</summary>
+    <p>I rimborsi degli acquisti fatti sull'App Store li gestisce Apple, non noi: si
+    chiedono da <b>reportaproblem.apple.com</b> entrando con il tuo ID Apple. Se però il
+    problema è tecnico, prima scrivimi: il più delle volte si risolve.</p></details>
+
+  <details class="dom"><summary>Posso chiedere una cosa che non c'è?</summary>
+    <p>Sì, e sono le richieste che servono di più. Scrivi a
+    <a href="mailto:info@vdmdata.it">info@vdmdata.it</a> e raccontami cosa ti manca.</p></details>
+
+  <div class="en" id="parteEn">
+    <h1 style="font-size:24px;">Support</h1>
+    <p class="sotto">I answer personally. There is no call centre.</p>
+
+    <div class="riq">
+      <p><b>Write to me:</b> <a href="mailto:info@vdmdata.it">info@vdmdata.it</a></p>
+      <p style="margin:0;color:var(--muted);font-size:14px;">I reply within a couple of working days. If the sound isn't behaving, tell me <b>which headphones or speakers you are using</b> and <b>which app the music comes from</b>: those two things solve it almost every time.</p>
+    </div>
+
+    <h2>What it is</h2>
+    <p>Equal 8D Sound takes the audio your Mac is already playing — from a music player, a
+    website, a video — and spins it around your head, equalizes it and, if you want,
+    separates its six instruments. It is not a player and has no library of its own: you
+    keep listening with whatever app you normally use.</p>
+
+    <h2>Frequently asked</h2>
+
+    <details class="dom"><summary>I pressed TURN ON and nothing sounds different</summary>
+      <p>It is almost always the permission. To take the sound of other applications, macOS
+      requires you to allow Equal 8D Sound under <b>System Settings → Privacy &amp; Security
+      → Screen &amp; System Audio Recording</b>. Grant it, <b>quit and reopen the app</b>,
+      then press TURN ON again. When it works, the line at the top reads «8D ON» followed by
+      the name of your audio output.</p></details>
+
+    <details class="dom"><summary>Why does it ask for a permission about the screen?</summary>
+      <p>Because on macOS the audio of other applications lives inside that permission,
+      together with screen recording: Apple keeps them under the same heading. The app uses
+      the audio only: it does not look at your screen, does not take screenshots and does not
+      record video. It does not open the microphone either.</p></details>
+
+    <details class="dom"><summary>Do I really need headphones?</summary>
+      <p>It works on speakers too, but 8D is made for headphones: that is where the sound
+      really travels around you. In the <b>HEADPHONE CURVE</b> box you can type the model you
+      use — SONY XM4, for instance — and the app corrects that model's typical colouring.</p></details>
+
+    <details class="dom"><summary>What do SPIN and SPACE do?</summary>
+      <p><b>SPIN</b> is how long the sound takes to go all the way round: more seconds, slower
+      movement. <b>SPACE</b> is how wide that circle is, how far from your head it reaches. If
+      the effect tires you, widen SPIN and lower SPACE: the movement becomes a breath rather
+      than a carousel.</p></details>
+
+    <details class="dom"><summary>Instrument separation arrives late</summary>
+      <p>That is normal, and it is written under the switch too. To split voice, guitar,
+      drums, bass, piano and the rest, the app has to listen to a few seconds of music before
+      it can separate it: the sound comes out a couple of seconds late. For listening this
+      changes nothing; if you are watching a video, lips will no longer match — in that case
+      turn the separation off and keep the 8D on.</p></details>
+
+    <details class="dom"><summary>My Mac struggles, the fan spins up</summary>
+      <p>The heavy work is the instrument separation, which runs a neural model continuously.
+      If the computer is struggling, turn <b>NEURAL SEPARATION</b> off: the 8D, the equalizer
+      and the tools stay on and cost very little.</p></details>
+
+    <details class="dom"><summary>What is MY SOUND for?</summary>
+      <p>It is a ready-made setting, for when you don't feel like moving ten sliders: it
+      lifts the highs and gives guitars some body without losing the bass. You can still
+      change anything from there; <b>RESET</b> puts everything back as it started.</p></details>
+
+    <details class="dom"><summary>My data, my music: where do they end up?</summary>
+      <p>Nowhere. The app collects nothing, has no accounts and makes no internet
+      connections: the audio passes through your computer and is neither recorded nor sent to
+      anyone. It is spelled out in the <a href="privacy-8d.html">privacy policy</a>.</p></details>
+
+    <details class="dom"><summary>I bought it on the Mac App Store and want a refund</summary>
+      <p>Refunds for App Store purchases are handled by Apple, not by us: you request them at
+      <b>reportaproblem.apple.com</b>, signing in with your Apple ID. If the problem is
+      technical, though, write to me first: most of the time it can be fixed.</p></details>
+
+    <details class="dom"><summary>Can I ask for something that isn't there?</summary>
+      <p>Yes, and those are the requests that matter most. Write to
+      <a href="mailto:info@vdmdata.it">info@vdmdata.it</a> and tell me what you are
+      missing.</p></details>
+  </div>
+</div>
+
+<footer><div class="wrap">
+  <span>© 2026 VDM DATA · Equal 8D Sound</span>
+  <nav><a href="index.html">Home</a><a href="privacy-8d.html">Privacy</a></nav>
+</div></footer>
+
+<div class="swl"><button id="bIt" onclick="lingua('it', true)">IT</button><button id="bEn" onclick="lingua('en', true)">EN</button></div>
+<script>
+/* Come sulle altre pagine: testo italiano e sotto quello inglese, e si mostra
+   solo quello della lingua scelta. Si parte in inglese. */
+function lingua(l, scelta){
+  var en = (l === 'en');
+  var p = document.getElementById('parteEn');
+  Array.prototype.forEach.call(p.parentNode.children, function(c){
+    if (c !== p) c.style.display = en ? 'none' : '';
+  });
+  p.style.display = en ? 'block' : 'none';
+  p.style.marginTop = en ? '0' : '';
+  p.style.paddingTop = en ? '0' : '';
+  p.style.borderTop = en ? 'none' : '';
+  document.documentElement.lang = l;
+  document.getElementById('bIt').classList.toggle('on', !en);
+  document.getElementById('bEn').classList.toggle('on', en);
+  try { if (scelta) localStorage.setItem('vdm_lingua_scelta', l); } catch(e){}
+}
+(function(){
+  var l = null;
+  try { l = localStorage.getItem('vdm_lingua_scelta'); } catch(e){}
+  lingua(l === 'it' ? 'it' : 'en');
+})();
+</script>
+<!-- Cloudflare Web Analytics -->
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "b2cf278a022948df8fe261df7165aa48"}'></script>
+<!-- Fine Cloudflare Web Analytics -->
+</body>
+</html>
