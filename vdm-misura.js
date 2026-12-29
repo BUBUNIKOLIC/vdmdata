@@ -5,14 +5,28 @@
    questo la campagna spende alla cieca: Google ottimizza le offerte su
    quello che succede dopo il clic, e finora non gli arrivava niente.
 
-   Come funziona, in ordine:
-   1. appare una striscia in fondo che chiede il consenso, nelle tre lingue
-      del sito (la lingua la sceglie il CSS, come per tutto il resto);
-   2. finche' non si risponde NON viene caricato niente di Google: nessuna
-      richiesta, nessun cookie;
-   3. se si accetta, si carica il tag e da quel momento il clic sul pulsante
-      di scaricamento viene contato;
-   4. se si rifiuta, non si carica mai piu' niente.
+   29 dicembre 2026 — PERCHE' NON CONTAVA QUASI NIENTE.
+   Dal 26 settembre il tag si caricava SOLO dopo un «va bene» sulla striscia.
+   Il risultato, misurato oggi in Google Ads: l'ultima conversione registrata
+   e' del 21 dicembre, zero negli ultimi sette giorni, mentre di scaricamenti
+   dal sito ce ne sono 1.075 in tutto e 144 clic pagati negli ultimi 30
+   giorni. Google stesso diceva «nel tuo sito web manca un tag Google»: il
+   suo controllo apre la pagina e non clicca niente, quindi non lo trovava.
+   Chi apre un sito quasi mai risponde a una striscia: cosi' la campagna
+   spendeva alla cieca, che e' esattamente quello che questo file doveva
+   evitare.
+
+   Come funziona adesso (modo consenso di Google, «Consent Mode v2»):
+   1. il tag si carica subito, ma parte con OGNI consenso NEGATO: in questo
+      stato Google non scrive cookie e non tiene identificatori — lo dichiara
+      il tag stesso con consent 'default' denied e ads_data_redaction;
+   2. appare la striscia in fondo, nelle quattro lingue del sito;
+   3. se si accetta, i consensi passano a 'granted' e da quel momento il
+      conteggio e' quello pieno, col cookie;
+   4. se si rifiuta, i consensi restano negati: nessun cookie, mai. Il clic
+      sullo scaricamento viene comunque segnalato in forma anonima, e Google
+      lo somma a una stima, che e' quanto basta per sapere QUALI PAROLE
+      portano gli scaricamenti — che e' l'unica cosa che ci serve.
 
    La scelta resta nel browser di chi visita, non arriva a noi.
    Il contatore di Cloudflare gia' presente e' un'altra cosa e resta com'e':
@@ -35,12 +49,41 @@
     caricato = true;
     window.dataLayer = window.dataLayer || [];
     window.gtag = function () { window.dataLayer.push(arguments); };
+
+    /* IL CONSENSO SI DICHIARA PRIMA DEL TAG, non dopo: se arrivasse dopo,
+       il tag farebbe in tempo a scrivere il cookie. Con questi quattro a
+       'denied' Google non scrive niente nel browser di chi visita, e
+       ads_data_redaction gli toglie anche gli identificatori dalle
+       richieste. url_passthrough fa viaggiare il gclid nell'indirizzo, che
+       e' il modo di riconoscere il clic pagato senza cookie. */
+    window.gtag('consent', 'default', {
+      ad_storage: 'denied',
+      ad_user_data: 'denied',
+      ad_personalization: 'denied',
+      analytics_storage: 'denied',
+      wait_for_update: 500
+    });
+    window.gtag('set', 'ads_data_redaction', true);
+    window.gtag('set', 'url_passthrough', true);
+
     var s = document.createElement('script');
     s.async = true;
     s.src = 'https://www.googletagmanager.com/gtag/js?id=' + TAG;
     document.head.appendChild(s);
     window.gtag('js', new Date());
     window.gtag('config', TAG);
+  }
+
+  /* Il «va bene»: da qui in poi il conteggio e' pieno. */
+  function consensoPieno() {
+    if (typeof window.gtag !== 'function') return;
+    window.gtag('consent', 'update', {
+      ad_storage: 'granted',
+      ad_user_data: 'granted',
+      ad_personalization: 'granted',
+      analytics_storage: 'granted'
+    });
+    window.gtag('set', 'ads_data_redaction', false);
   }
 
   /* Il clic sul pulsante di scaricamento.
@@ -78,8 +121,13 @@
      Center → Acquisizioni. */
   var NEGOZI = 'a[href*="apps.apple.com"],a[href*="apps.microsoft.com"]';
 
+  /* 29 dicembre 2026: l'evento parte SEMPRE, non solo dopo il «va bene».
+     Con i consensi negati Google non scrive cookie e non sa chi sei: riceve
+     il fatto che uno scaricamento e' avvenuto e lo somma a una stima. Era
+     questo il buco: prima, chi non rispondeva alla striscia — cioe' quasi
+     tutti — spariva, e la campagna restava cieca. */
   document.addEventListener('click', function (e) {
-    if (leggi() !== 'si' || typeof window.gtag !== 'function') return;
+    if (typeof window.gtag !== 'function') return;
     var t = e.target && e.target.closest ? e.target : null;
     if (!t) return;
 
@@ -95,8 +143,11 @@
     });
   }, true);
 
-  if (leggi() === 'si') { caricaGoogle(); return; }
-  if (leggi() === 'no') { return; }
+  /* il tag parte subito, a consensi negati: cosi' Google lo vede sul sito
+     e il conteggio anonimo comincia dal primo visitatore */
+  caricaGoogle();
+  if (leggi() === 'si') { consensoPieno(); return; }   /* gia' accettato: pieno */
+  if (leggi() === 'no')  { return; }                   /* gia' rifiutato: resta negato */
 
   /* La striscia del consenso. Le tre lingue si accendono con le stesse
      regole del resto del sito: html.en / body.es e via dicendo. */
@@ -148,7 +199,7 @@
     document.body.appendChild(b);
 
     b.querySelector('.si').addEventListener('click', function () {
-      scrivi('si'); caricaGoogle(); b.remove();
+      scrivi('si'); consensoPieno(); b.remove();
     });
     b.querySelector('.no').addEventListener('click', function () {
       scrivi('no'); b.remove();
